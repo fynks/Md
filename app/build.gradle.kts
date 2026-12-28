@@ -1,0 +1,153 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// ---------------------------------------------------------------------------
+// Optional release signing.
+// CI (and local release builds) can provide a keystore either through
+// environment variables (preferred in CI):
+//   MD_KEYSTORE_FILE, MD_KEYSTORE_PASSWORD, MD_KEY_ALIAS, MD_KEY_PASSWORD
+// or through an untracked keystore.properties file in the repo root:
+//   storeFile=...  storePassword=...  keyAlias=...  keyPassword=...
+// When neither is present the release build is left unsigned (local builds).
+// ---------------------------------------------------------------------------
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+fun signingValue(propertyName: String, envName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "MD_KEYSTORE_FILE")
+val releaseStorePassword = signingValue("storePassword", "MD_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "MD_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "MD_KEY_PASSWORD")
+val hasReleaseSigning = !releaseStoreFile.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
+android {
+    namespace = "com.fynks.md"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.fynks.md"
+        // Android 8+. Every HyperOS 2 / Android 15 device is far above this,
+        // and the higher floor keeps the APK small (no legacy-mode fallbacks).
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.useSupportLibrary = false
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("ci") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Full R8 optimisation + resource shrinking: dead code and unused
+            // resources never reach the APK. The app is pure Kotlin/Java with
+            // no native libraries, so it is 16 KB page-size safe by design.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("ci")
+            }
+        }
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/NOTICE.md",
+                "/META-INF/NOTICE.markdown"
+            )
+        }
+        // Pure-Kotlin app: nothing to page-align, keep the modern behaviour.
+        jniLibs.useLegacyPackaging = false
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        // Descriptive text is set through Compose semantics, and the app has
+        // no translatable UI surfaces beyond the launcher-config strings.
+        disable += setOf("MissingTranslation", "ExtraTranslation")
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+
+    // Links open in Chrome Custom Tabs instead of leaving the app.
+    implementation(libs.androidx.browser)
+    // Ships a baseline profile so the cold-start path is AOT-compiled.
+    implementation(libs.androidx.profileinstaller)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling.preview)
+
+    // Image loading for Markdown images (local files, content URIs, https).
+    implementation(libs.coil.compose)
+
+    // CommonMark parsing (spec-compliant, tiny, no WebView) + GFM extensions.
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.ext.gfm.tables)
+    implementation(libs.commonmark.ext.gfm.strikethrough)
+    implementation(libs.commonmark.ext.task.list.items)
+
+    testImplementation(libs.junit)
+}
