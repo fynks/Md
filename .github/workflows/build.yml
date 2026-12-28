@@ -109,12 +109,28 @@ jobs:
       # artefacts, sharing a single task graph (compile once, package twice).
       - name: Build release artefacts
         run: |
+          set +e
           ./gradlew --no-daemon --parallel --build-cache \
             :app:testReleaseUnitTest \
             :app:lintRelease \
             :app:assembleRelease \
             :app:bundleRelease \
-            --stacktrace
+            --stacktrace > /tmp/gradle-build.log 2>&1
+          status=$?
+          tail -n 120 /tmp/gradle-build.log
+          mkdir -p app/build/reports
+          cp /tmp/gradle-build.log app/build/reports/gradle-build.log || true
+          if [ "$status" -ne 0 ]; then
+            # Surface the salient errors as annotations (visible at a glance
+            # in the run summary, even when nobody opens the raw log).
+            grep -E "^e: |FAILURE:|What went wrong|error: |AAPT|lint" /tmp/gradle-build.log \
+              | head -n 25 \
+              | while IFS= read -r line; do
+                  clean=$(printf '%s' "$line" | sed 's/%/%25/g' | cut -c1-220)
+                  echo "::error::$clean"
+                done
+            exit "$status"
+          fi
 
       - name: Verify APK alignment and signature
         run: |
