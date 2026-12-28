@@ -28,7 +28,7 @@ import org.commonmark.node.Node
 import org.commonmark.node.OrderedList
 import org.commonmark.node.Paragraph
 import org.commonmark.node.SoftLineBreak
-import org.commonmark.node.Strong
+import org.commonmark.node.StrongEmphasis
 import org.commonmark.node.Text
 import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.Parser
@@ -174,7 +174,7 @@ object MarkdownConverter {
 
     private fun inlineNode(node: Node, resolve: (String) -> String): List<Inline> = when (node) {
         is Text -> listOf(Inline.Text(node.literal ?: ""))
-        is Strong -> listOf(Inline.Strong(inlineChildren(node, resolve)))
+        is StrongEmphasis -> listOf(Inline.Strong(inlineChildren(node, resolve)))
         is Emphasis -> listOf(Inline.Emphasis(inlineChildren(node, resolve)))
         is Strikethrough -> listOf(Inline.Strike(inlineChildren(node, resolve)))
         is Code -> listOf(Inline.Code(node.literal ?: ""))

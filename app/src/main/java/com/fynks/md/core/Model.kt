@@ -88,8 +88,10 @@ fun Inline.plainText(): String = buildString {
     appendInlinePlain(this@plainText, this)
 }
 
-fun List<Inline>.plainText(): String = buildString {
-    forEach { appendInlinePlain(it, this) }
+fun List<Inline>.plainText(): String {
+    val out = StringBuilder()
+    forEach { appendInlinePlain(it, out) }
+    return out.toString()
 }
 
 private fun appendInlinePlain(inline: Inline, out: StringBuilder) {
