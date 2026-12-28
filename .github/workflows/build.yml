@@ -123,19 +123,14 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Surface the salient errors as annotations (visible at a glance
             # in the run summary, even when nobody opens the raw log).
-            python3 - <<'PYEOF'
-            lines = open('/tmp/gradle-build.log', errors='replace').read().splitlines()
-            picked = [ln for ln in lines if ln.startswith('e: ')]
-            idx = next((i for i, ln in enumerate(lines) if 'What went wrong' in ln), None)
-            if idx is not None:
-                picked += lines[idx:idx + 14]
-            for ln in lines:
-                if ('Caused by:' in ln or 'Execution failed for task' in ln) and ln not in picked:
-                    picked.append(ln)
-            for ln in picked[:30]:
-                clean = ln.replace('%', '%25').replace('\r', '')[:220]
-                print(f'::error::{clean}')
-            PYEOF
+            {
+              grep -E "^e: " /tmp/gradle-build.log | head -n 20
+              awk '/What went wrong/{f=1;n=0} f{print; if(++n>14) exit}' /tmp/gradle-build.log
+              grep -E "Caused by:|Execution failed for task" /tmp/gradle-build.log | head -n 8
+            } | head -n 30 | while IFS= read -r line; do
+                clean=$(printf '%s' "$line" | sed 's/%/%25/g' | cut -c1-220)
+                echo "::error::$clean"
+              done
             exit "$status"
           fi
 
