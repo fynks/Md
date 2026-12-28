@@ -128,9 +128,9 @@ jobs:
             # Surface the salient errors as annotations (visible at a glance
             # in the run summary, even when nobody opens the raw log).
             {
-              grep -E "^e: " /tmp/gradle-build.log | head -n 20
+              grep -E "^e: |: Error:" /tmp/gradle-build.log | head -n 20
               awk '/What went wrong/{f=1;n=0} f{print; if(++n>14) exit}' /tmp/gradle-build.log
-              grep -E "Caused by:|Execution failed for task" /tmp/gradle-build.log | head -n 8
+              grep -E "Caused by:|Execution failed for task|Lint found errors" /tmp/gradle-build.log | head -n 8
             } | head -n 30 | while IFS= read -r line; do
                 clean=$(printf '%s' "$line" | sed 's/%/%25/g' | cut -c1-220)
                 echo "::error::$clean"
