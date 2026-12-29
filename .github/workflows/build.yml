@@ -141,7 +141,7 @@ jobs:
           fi
           ./gradlew --no-daemon --parallel --build-cache $VERSION_ARGS \
             --console=plain \
-            :app:testReleaseUnitTest \
+            :app:testDebugUnitTest \
             :app:lintRelease \
             :app:assembleRelease \
             :app:bundleRelease \
