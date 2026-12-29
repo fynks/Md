@@ -21,7 +21,7 @@ data class RecentEntry(
 )
 
 /**
- * The document model the UI renders. It is deliberately decoupled from the
+ * The document model the UI renders. It is decoupled from the
  * parser's AST so the converter stays unit-testable on the JVM.
  */
 sealed interface Block {

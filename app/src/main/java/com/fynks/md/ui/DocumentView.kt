@@ -607,7 +607,7 @@ private val CODE_REGEX = Regex(
     """(/\*[\s\S]*?\*/|//[^\n]*|#[^\n]*)|("(?:\\.|[^"\n])*"|'(?:\\.|[^'\n])*')|\b(fun|val|var|class|object|interface|data|sealed|when|if|else|for|while|do|return|import|package|public|private|protected|open|final|static|void|int|long|double|float|boolean|bool|string|func|def|const|let|var|new|try|catch|throw|throws|extends|implements|abstract|enum|impl|mut|pub|fn|async|await|yield|true|false|null|nil|None|True|False|this|self|super|in|of|is|not|and|or|break|continue|switch|case|default|print|echo|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|DELETE|JOIN|LEFT|RIGHT|INNER|OUTER|GROUP|ORDER|BY|LIMIT)\b|\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?)\b"""
 )
 
-/** Deliberately muted syntax tinting: comments, strings, keywords, numbers. */
+/** Muted syntax tinting: comments, strings, keywords, numbers. */
 private fun highlightCode(code: String, palette: MdPalette, query: String): AnnotatedString {
     val builder = AnnotatedString.Builder()
     var last = 0
