@@ -168,12 +168,19 @@ jobs:
         run: |
           set -euo pipefail
           APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
-          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
-          SIGNER_OUT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK")
+          if ! "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" >/tmp/zipalign.log 2>&1; then
+            echo "::error::zipalign -P 16 check failed"
+            exit 1
+          fi
+          SIGNER_OUT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK" 2>&1) || {
+            echo "::error::apksigner verify failed"
+            printf '%s\n' "$SIGNER_OUT" | head -n 20
+            exit 1
+          }
           printf '%s\n' "$SIGNER_OUT"
-          CERT_SHA=$(printf '%s\n' "$SIGNER_OUT" | grep 'certificate SHA-256' | head -n 1 | awk '{print $NF}')
-          echo "Signer SHA-256: $CERT_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice::Signer SHA-256: $CERT_SHA"
+          CERT_SHA=$(printf '%s\n' "$SIGNER_OUT" | grep -oE '([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}' | head -n 1 || true)
+          echo "Signer SHA-256: ${CERT_SHA:-see apksigner output in job log}" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Signer SHA-256: ${CERT_SHA:-not-parsed}"
 
       - name: Collect artefacts and checksums
         env:
