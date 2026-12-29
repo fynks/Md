@@ -41,6 +41,15 @@ Requires JDK 17 and the Android 35 SDK (`platforms;android-35`, `build-tools;35.
 ./gradlew :app:testReleaseUnitTest :app:lintRelease
 ```
 
+### Local development
+
+```bash
+./gradlew :app:assembleDebug   # debug APK (installable, no signing setup)
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`keystore.properties` is optional locally — without it (and without the `MD_*` env vars below) release builds are simply unsigned, which is expected, not an error. Debug builds need nothing beyond JDK 17 + SDK 35.
+
 ### Release signing
 
 Release signing is read from environment variables (CI) or an untracked `keystore.properties` in the repo root (local):
@@ -57,14 +66,14 @@ With neither configured, release builds are unsigned locally. CI always signs �
 `.github/workflows/build.yml` runs on every pull request and push to `main`:
 
 1. JDK 17 + Gradle 8.9 (cached user home: distributions, dependencies, build cache) and SDK 35.
-2. Signing: uses the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets when present; otherwise it generates an **ephemeral CI key** so the produced APK is always installable for on-device testing. (Add the secrets to get stable signatures across releases.)
+2. Signing: uses the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets when present; otherwise it generates an **ephemeral CI key** so the produced APK is always installable for on-device testing. Exception: on a `v*` tag the build **fails fast** if the secrets are missing, and the release job is gated on the same flag — a public release must never ship with a throwaway key.
 3. A single Gradle invocation runs unit tests, lint, `assembleRelease` and `bundleRelease` over one shared task graph.
 4. The APK is verified with `zipalign -P 16` and `apksigner verify`, checksummed (SHA-256), and uploaded with the bundle as workflow artefacts (`Md-apk`, `Md-aab`).
 5. Pushing a `v*` tag additionally publishes a GitHub Release with the APK, bundle and checksums, with generated release notes.
 
 ## Architecture
 
-Single activity, unidirectional state, no navigation library — there are only two destinations (library, reader) and the reader is a property of the ViewModel state.
+Single activity, unidirectional state, no navigation library — there are only two destinations (library, reader) and the reader is a property of the ViewModel state. CommonMark (pure JVM) was chosen over a WebView or Markwon: there is no browser engine between the file and the reader, the text stays selectable/searchable Compose text, and the parser is unit-testable on the JVM without Android.
 
 | File | Responsibility |
 | --- | --- |

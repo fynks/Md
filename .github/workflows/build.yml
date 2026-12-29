@@ -22,6 +22,8 @@ jobs:
     name: Build, test, lint
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      ephemeral_signing: ${{ steps.signing.outputs.ephemeral }}
 
     steps:
       - name: Checkout
@@ -35,6 +37,9 @@ jobs:
 
       # Installs Gradle (pinned to the wrapper version) and caches the
       # Gradle user home: distributions, dependencies and build cache.
+      # cache-read-only is explicit: the action defaults to read-only off
+      # the default branch (tags included). Only fork PRs are read-only;
+      # main and tag builds write the cache.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -42,7 +47,8 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
 
       # Installed by hand (cmdline-tools zip + sdkmanager) instead of a
-      # setup action: one less third-party runtime to break under us.
+      # setup action: one less third-party runtime to break under us
+      # (setup-android@v3 failed on its first run in this repo).
       - name: Set up Android SDK 35
         env:
           ANDROID_HOME: ${{ github.workspace }}/android-sdk
@@ -72,7 +78,8 @@ jobs:
       # Release signing. If the ANDROID_* secrets are configured they are
       # used as-is; otherwise an ephemeral CI key is generated for this run
       # so PR artefacts are still installable. Ephemeral signatures change
-      # every run — configure the secrets for stable tag releases.
+      # every run, so v* tag builds REQUIRE the secrets and fail fast
+      # without them (a public release must never ship a throwaway key).
       - name: Prepare release signing
         id: signing
         env:
@@ -80,6 +87,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          IS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: |
           set -euo pipefail
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
@@ -94,6 +102,10 @@ jobs:
             echo "ephemeral=false" >> "$GITHUB_OUTPUT"
             echo "Using release keystore from secrets."
           else
+            if [ "$IS_RELEASE_TAG" = "true" ]; then
+              echo "::error::Tagged releases require stable ANDROID_* signing secrets; refusing ephemeral signing on a v* tag."
+              exit 1
+            fi
             KEYSTORE_PATH="$RUNNER_TEMP/md-ci.keystore"
             keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -alias mdci \
               -keyalg RSA -keysize 2048 -validity 3650 \
@@ -199,7 +211,7 @@ jobs:
   release:
     name: GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.ephemeral_signing != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
