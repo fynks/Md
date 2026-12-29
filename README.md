@@ -66,10 +66,11 @@ With neither configured, release builds are unsigned locally. CI always signs �
 `.github/workflows/build.yml` runs on every pull request and push to `main`:
 
 1. JDK 17 + Gradle 8.9 (cached user home: distributions, dependencies, build cache) and SDK 35.
-2. Signing: uses the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets when present; otherwise it generates an **ephemeral CI key** so the produced APK is always installable for on-device testing. Exception: on a `v*` tag the build **fails fast** if the secrets are missing, and the release job is gated on the same flag — a public release must never ship with a throwaway key.
+2. Signing: uses the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets when present; otherwise it generates an **ephemeral CI key** so the produced APK is always installable for on-device testing. Exception: for any release (a `v*` tag push, or a manual run with `release_tag` set) the build **fails fast** if the secrets are missing, and the release job is gated on the same flag — a public release must never ship with a throwaway key.
 3. A single Gradle invocation runs unit tests, lint, `assembleRelease` and `bundleRelease` over one shared task graph.
 4. The APK is verified with `zipalign -P 16` and `apksigner verify`, checksummed (SHA-256), and uploaded with the bundle as workflow artefacts (`Md-apk`, `Md-aab`).
 5. Pushing a `v*` tag additionally publishes a GitHub Release with the APK, bundle and checksums, with generated release notes.
+6. Manual publish: **Actions → Android → Run workflow**, type a version like `v1.0.0` into `release_tag` (leave it empty for a build-only run), and GitHub creates the tag + Release for you. Either publish path requires the stable signing secrets.
 
 ## Architecture
 

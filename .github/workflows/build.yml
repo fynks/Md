@@ -2,13 +2,30 @@ name: Android
 
 # Every pull request builds a fully optimised, signed, installable release
 # APK (+ Play bundle) so changes can be tested on a real device straight
-# from the workflow artefacts. Tagging a release (v*) additionally publishes
-# a GitHub Release with the same artefacts.
+# from the workflow artefacts. Publishing is automatic two ways:
+# push a v* tag, or run this workflow by hand (workflow_dispatch, see
+# below) with a release_tag input. Both need stable ANDROID_* secrets.
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  # Manual trigger: Actions tab -> Android -> Run workflow.
+  # release_tag empty = build only (safe test run, ephemeral signing OK).
+  # release_tag like v1.0.0 = build, create that tag, publish a GitHub
+  # Release (stable ANDROID_* secrets required, fails fast without them).
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Version to publish, e.g. v1.0.0 (leave empty = build only, no release)"
+        required: false
+        type: string
+        default: ""
+      prerelease:
+        description: "Mark the GitHub Release as prerelease"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -87,7 +104,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          IS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' }}
         run: |
           set -euo pipefail
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
@@ -102,8 +119,8 @@ jobs:
             echo "ephemeral=false" >> "$GITHUB_OUTPUT"
             echo "Using release keystore from secrets."
           else
-            if [ "$IS_RELEASE_TAG" = "true" ]; then
-              echo "::error::Tagged releases require stable ANDROID_* signing secrets; refusing ephemeral signing on a v* tag."
+            if [ "$IS_RELEASE" = "true" ]; then
+              echo "::error::Releases require stable ANDROID_* signing secrets; refusing ephemeral signing for a tagged/manual release."
               exit 1
             fi
             KEYSTORE_PATH="$RUNNER_TEMP/md-ci.keystore"
@@ -211,7 +228,7 @@ jobs:
   release:
     name: GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.ephemeral_signing != 'true'
+    if: (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '') && needs.build.outputs.ephemeral_signing != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -233,6 +250,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ inputs.prerelease || false }}
           files: |
             dist/*.apk
             dist/*.aab
