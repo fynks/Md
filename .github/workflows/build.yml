@@ -172,7 +172,7 @@ jobs:
             echo "::error::zipalign -P 16 check failed"
             exit 1
           fi
-          SIGNER_OUT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK" 2>&1) || {
+          SIGNER_OUT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" 2>&1) || {
             echo "::error::apksigner verify failed"
             printf '%s\n' "$SIGNER_OUT" | head -n 20
             exit 1
