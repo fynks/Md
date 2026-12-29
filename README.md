@@ -52,22 +52,41 @@ Rules for both:
 
 ### Signing setup (one time)
 
-Generate a keystore once and store it in GitHub Secrets:
+Generate a keystore on your own machine, in any folder outside the repo. Requires JDK 17 or newer (`java -version` should work):
 
 ```bash
 keytool -genkeypair -keystore md-release.keystore -alias mdrelease \
   -keyalg RSA -keysize 2048 -validity 9125 -dname "CN=Md Release, O=Md, C=PK"
-base64 -w0 md-release.keystore   # the output is one secret value (Windows: certutil -encode)
 ```
 
-Then add four repository secrets under Settings, Secrets and variables, Actions:
+Enter a store password when asked. Press Enter when asked for the key password, so both secrets below use the same password (PKCS12 keystores need one password here).
+
+Encode the keystore file as one line of Base64:
+
+```bash
+# Linux
+base64 -w0 md-release.keystore > keystore.b64.txt
+# macOS
+openssl base64 -A -in md-release.keystore -out keystore.b64.txt
+```
+
+```powershell
+# Windows PowerShell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\md-release.keystore")) | Out-File -Encoding ascii keystore.b64.txt
+```
+
+Add four repository secrets under Settings, Secrets and variables, Actions:
 
 | Secret | Value |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Base64 text printed above |
-| `ANDROID_KEYSTORE_PASSWORD` | Password chosen during generation |
-| `ANDROID_KEY_ALIAS` | `mdrelease` (or your alias) |
-| `ANDROID_KEY_PASSWORD` | Key password (same as store password for PKCS12 keystores) |
+| `ANDROID_KEYSTORE_BASE64` | Contents of `keystore.b64.txt` (one line, no quotes) |
+| `ANDROID_KEYSTORE_PASSWORD` | Store password from generation |
+| `ANDROID_KEY_ALIAS` | `mdrelease` |
+| `ANDROID_KEY_PASSWORD` | Same store password |
+
+Verify: run the Android workflow from the Actions tab with `release_tag` empty. The run summary must show a `Signer SHA-256:` line. Run it again on a later build: the fingerprint must be identical. An identical fingerprint means Android installs new builds as updates over the previous version.
+
+Delete `keystore.b64.txt` after adding the secret. Back up `md-release.keystore` and the passwords offline (password manager or USB drive). Anyone holding them can sign updates. Losing them means future updates need a reinstall under a new key. Never commit the keystore or the Base64 file (both are covered by `.gitignore`).
 
 Local builds can use the same key through environment variables `MD_KEYSTORE_FILE`, `MD_KEYSTORE_PASSWORD`, `MD_KEY_ALIAS`, `MD_KEY_PASSWORD`, or a `keystore.properties` file with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
 
