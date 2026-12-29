@@ -38,16 +38,16 @@ jobs:
   build:
     name: Build, test, lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     outputs:
       ephemeral_signing: ${{ steps.signing.outputs.ephemeral }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -58,33 +58,17 @@ jobs:
       # the default branch (tags included). Only fork PRs are read-only;
       # main and tag builds write the cache.
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.9"
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
 
-      # Installed by hand (cmdline-tools zip + sdkmanager) instead of a
-      # setup action: one less third-party runtime to break under us
-      # (setup-android@v3 failed on its first run in this repo).
-      - name: Set up Android SDK 35
-        env:
-          ANDROID_HOME: ${{ github.workspace }}/android-sdk
+      # The runner image already ships the Android SDK and sdkmanager,
+      # with licenses accepted. Install only the missing packages.
+      - name: Install Android SDK packages
         run: |
           set -euo pipefail
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL -o /tmp/cmdline-tools.zip \
-            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          # The runner image pre-sets ANDROID_HOME/ANDROID_SDK_ROOT to its own
-          # SDK; override BOTH consistently or AGP aborts task-graph
-          # calculation over the conflicting paths.
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Ensure Gradle wrapper is present
         run: |
@@ -141,9 +125,21 @@ jobs:
       # One Gradle invocation runs unit tests, lint and both release
       # artefacts, sharing a single task graph (compile once, package twice).
       - name: Build release artefacts
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
           set +e
-          ./gradlew --no-daemon --parallel --build-cache \
+          # Release version comes from the tag: v1.2.3 -> versionName 1.2.3,
+          # versionCode 1002004 (major*1000000 + minor*1000 + patch + 1).
+          # Every other run keeps the defaults (1.0.0 / 1).
+          TAG_NAME="${RELEASE_TAG_INPUT:-}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG_NAME="$GITHUB_REF_NAME"; fi
+          VERSION_ARGS=""
+          if [[ "$TAG_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            VERSION_ARGS="-PappVersionName=${TAG_NAME#v} -PappVersionCode=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]} + 1))"
+          fi
+          ./gradlew --no-daemon --parallel --build-cache $VERSION_ARGS \
+            --console=plain \
             :app:testReleaseUnitTest \
             :app:lintRelease \
             :app:assembleRelease \
@@ -171,8 +167,12 @@ jobs:
         run: |
           set -euo pipefail
           APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
+          SIGNER_OUT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK")
+          printf '%s\n' "$SIGNER_OUT"
+          CERT_SHA=$(printf '%s\n' "$SIGNER_OUT" | grep 'certificate SHA-256' | head -n 1 | awk '{print $NF}')
+          echo "Signer SHA-256: $CERT_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Signer SHA-256: $CERT_SHA"
 
       - name: Collect artefacts and checksums
         env:
@@ -198,7 +198,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Md-apk
           path: |
@@ -208,7 +208,7 @@ jobs:
           retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 90 || 14 }}
 
       - name: Upload bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Md-aab
           path: dist/*.aab
@@ -217,7 +217,7 @@ jobs:
 
       - name: Upload check reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Md-checks-${{ github.run_id }}
           path: |
@@ -236,19 +236,19 @@ jobs:
 
     steps:
       - name: Download APK artefact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Md-apk
           path: dist
 
       - name: Download bundle artefact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Md-aab
           path: dist
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           target_commitish: ${{ github.sha }}

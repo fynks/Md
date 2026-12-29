@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -34,18 +33,25 @@ val hasReleaseSigning = !releaseStoreFile.isNullOrBlank() &&
     !releaseStorePassword.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
+// CI passes -PappVersionName/-PappVersionCode derived from the release
+// tag (see .github/workflows/build.yml). Local and PR builds use defaults.
+val appVersionCode = project.findProperty("appVersionCode")?.toString()?.toIntOrNull() ?: 1
+val appVersionName = project.findProperty("appVersionName")?.toString()?.takeIf { it.isNotBlank() } ?: "1.0.0"
+
 android {
     namespace = "com.fynks.md"
-    compileSdk = 35
+    // Android 17 platform 37.1. Compose 1.13 and Coil 3.7 require it.
+    // targetSdk stays 36: phones on Android 15/16 are unaffected either way.
+    compileSdk = release(37) { minorApiLevel = 1 }
 
     defaultConfig {
         applicationId = "com.fynks.md"
         // Android 8+. Every HyperOS 2 / Android 15 device is far above this,
         // and the higher floor keeps the APK small (no legacy-mode fallbacks).
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        targetSdk = 36
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = false
@@ -115,9 +121,8 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(17)
-}
+// No kotlin {} block: AGP 9 built-in Kotlin derives the bytecode target
+// from compileOptions below (Java 17).
 
 dependencies {
     implementation(libs.androidx.core.ktx)

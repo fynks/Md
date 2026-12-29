@@ -1,7 +1,16 @@
-# Md release rules.
-# The parser is the heart of the app: keep CommonMark's public node and
-# extension classes intact (the parser builds them through its own code paths).
--keep class org.commonmark.** { *; }
+# Keep the CommonMark node tree and the extensions this app uses.
+# Everything else (HTML/Markdown renderers included) is tree-shaken by R8.
+-keep class org.commonmark.node.** { *; }
+-keep class org.commonmark.ext.gfm.strikethrough.Strikethrough { *; }
+-keep class org.commonmark.ext.gfm.strikethrough.StrikethroughExtension { *; }
+-keep class org.commonmark.ext.gfm.tables.TableBlock { *; }
+-keep class org.commonmark.ext.gfm.tables.TableBody { *; }
+-keep class org.commonmark.ext.gfm.tables.TableCell { *; }
+-keep class org.commonmark.ext.gfm.tables.TableHead { *; }
+-keep class org.commonmark.ext.gfm.tables.TableRow { *; }
+-keep class org.commonmark.ext.gfm.tables.TablesExtension { *; }
+-keep class org.commonmark.ext.task.list.items.TaskListItemMarker { *; }
+-keep class org.commonmark.ext.task.list.items.TaskListItemsExtension { *; }
 -dontwarn org.commonmark.**
 
 # Coil discovers some loaders reflectively; its consumer rules already cover
