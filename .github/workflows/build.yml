@@ -182,7 +182,9 @@ jobs:
           if [ -z "$CERT_SHA" ]; then
             CERT_SHA=$(printf '%s\n' "$SIGNER_OUT" | grep -oE '\b[0-9A-Fa-f]{64}\b' | head -n 1 || true)
           fi
-          echo "Signer SHA-256: ${CERT_SHA:-see apksigner output in job log}" >> "$GITHUB_STEP_SUMMARY"
+          CERT_LINES=$(printf '%s\n' "$SIGNER_OUT" | grep -i 'certificate' | head -n 3 | tr '\n' ';' | sed 's/%/%25/g' | cut -c1-220 || true)
+          echo "::notice::Signer certificates: ${CERT_LINES:-none}"
+          echo "Signer SHA-256: ${CERT_SHA:-see certificate lines in job log}" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::Signer SHA-256: ${CERT_SHA:-not-parsed}"
 
       - name: Collect artefacts and checksums
