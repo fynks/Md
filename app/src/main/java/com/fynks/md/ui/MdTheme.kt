@@ -22,9 +22,8 @@ import androidx.core.view.WindowCompat
 import com.fynks.md.core.ThemeMode
 
 /**
- * The Md palette: warm paper, ink text, hairline rules. No gradients, no
- * glass, no accent colour fighting the document — the Markdown is the
- * content, everything else gets out of the way.
+ * The Md palette: warm paper, ink text, hairline rules. No gradients,
+ * no glass, and no accent colour competing with the document.
  */
 data class MdPalette(
     val background: Color,

@@ -179,6 +179,9 @@ jobs:
           }
           printf '%s\n' "$SIGNER_OUT"
           CERT_SHA=$(printf '%s\n' "$SIGNER_OUT" | grep -oE '([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}' | head -n 1 || true)
+          if [ -z "$CERT_SHA" ]; then
+            CERT_SHA=$(printf '%s\n' "$SIGNER_OUT" | grep -oE '\b[0-9A-Fa-f]{64}\b' | head -n 1 || true)
+          fi
           echo "Signer SHA-256: ${CERT_SHA:-see apksigner output in job log}" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::Signer SHA-256: ${CERT_SHA:-not-parsed}"
 

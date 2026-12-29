@@ -54,7 +54,7 @@ fun HomeScreen(
     ) {
         item {
             Text(
-                text = "Read Markdown,\nbeautifully.",
+                text = "Read Markdown files.",
                 style = TextStyle(
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
@@ -66,7 +66,7 @@ fun HomeScreen(
         }
         item {
             Text(
-                text = "Open a .md file — or share one straight to Md — and it renders here, typeset and ready to read.",
+                text = "Open a .md file, or share one to Md from another app.",
                 modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
                 style = TextStyle(
                     fontFamily = FontFamily.SansSerif,
@@ -145,7 +145,7 @@ fun HomeScreen(
         } else {
             item {
                 Text(
-                    text = "No recent files yet. Documents you open or share to Md will appear here.",
+                    text = "No recent files yet. Files you open will appear here.",
                     modifier = Modifier.padding(top = 30.dp),
                     style = TextStyle(
                         fontFamily = FontFamily.Serif,

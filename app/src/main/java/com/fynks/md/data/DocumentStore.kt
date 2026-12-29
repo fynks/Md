@@ -13,8 +13,8 @@ import java.security.MessageDigest
 /**
  * On-device persistence: reading settings, the recent-files list and the
  * imported copies of opened documents. Everything lives in the app's
- * private storage — no accounts, no network, no backup (see the manifest's
- * data-extraction rules).
+ * private storage. No accounts, no analytics, no backup. See the
+ * manifest's data-extraction rules.
  *
  * Imported copies matter for correctness: a share/view intent grants only
  * temporary read access to the sender's Uri, so Md copies the bytes it

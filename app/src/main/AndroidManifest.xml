@@ -120,8 +120,8 @@
             <!-- File managers that hand .md files over by path instead of a
                  Markdown MIME type. -->
             <!-- tools:ignore AppLinkUrlError: lint wants a host for VIEW filters
-                 with path patterns, but content:// hosts are provider
-                 authorities — "any host" is exactly what an empty host means. -->
+                 with path patterns. For content:// the host is the sending
+                 provider's authority, so an empty host (any host) is correct. -->
             <intent-filter tools:ignore="AppLinkUrlError">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

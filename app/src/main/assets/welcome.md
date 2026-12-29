@@ -1,42 +1,43 @@
 # Welcome to Md
 
-Md is a small, fast reader for Markdown. Share any `.md` file to it — from a chat, a file manager, or a browser — and it opens here, typeset like a page instead of a raw text dump.
+Md renders Markdown files as formatted text. Share any `.md` file to Md, or open one from a file manager, and it opens here.
 
-## Everything renders natively
+## Text
 
-Headings, **bold**, *italic*, ~~strikethrough~~, `inline code` and [links](https://commonmark.org) all become real text you can select and search. Nothing is rendered through a web view, so pages open instantly and scroll smoothly.
+Headings, **bold**, *italic*, ~~strikethrough~~, `inline code`, and [links](https://commonmark.org) all render as text you can select and search. Md parses Markdown with CommonMark and draws it with Compose. There is no WebView.
 
-- Bullet lists and nested items
-- Task lists you can tick off as you read
-  - [ ] Try ticking this one off
-  - [x] This one is already done
-- Numbered steps, blockquotes and rules
+- Lists work, including nested items
+- Task lists you can tick while reading
+  - [ ] Tick this one
+  - [x] This one is done
+- Numbered lists, blockquotes, and rules
 
-> Reading long documents should feel like reading, not like debugging markup.
+> Blockquotes look like this.
 
-### Code, with a copy button
+### Code
+
+Code blocks show the language and have a copy button:
 
 ```kotlin
 fun greet(name: String): String {
-    val message = "Hello, $name"
-    return if (name.isBlank()) "Hello, reader" else message
+    return if (name.isBlank()) "Hello, reader" else "Hello, $name"
 }
 ```
 
-### Tables stay in their lane
+### Tables
 
 | File | Opens from | Images |
 | --- | --- | --- |
 | `notes.md` | Share sheet, files app | Relative paths, content URIs, https |
-| `README.md` | Any file manager | Fixed-column layout, scrolls sideways |
+| `README.md` | Any file manager | Scrolls sideways when wide |
 
 ---
 
-## Make it yours
+## Tools
 
-1. Tap the list icon for a table of contents.
-2. Search with the magnifier — try searching for `Markdown`.
-3. Switch between **Read** and **Source** at the top.
-4. Adjust the text size and theme from reading settings.
+1. The list icon opens the contents of the document.
+2. The search icon finds text. Try searching for `Markdown`.
+3. Read/Source at the top switches between the rendered page and the raw file.
+4. Reading settings (in the overflow menu) set the theme and text size.
 
-Files you open stay on your device, in Md's private storage. Delete them any time from the home screen's recent list.
+Opened files are copied into Md's storage on this device. Remove them from recents on the home screen when you no longer need them.
