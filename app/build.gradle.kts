@@ -42,7 +42,9 @@ android {
     namespace = "com.fynks.md"
     // Android 17 platform 37.1. Compose 1.13 and Coil 3.7 require it.
     // targetSdk stays 36: phones on Android 15/16 are unaffected either way.
-    compileSdk = release(37) { minorApiLevel = 1 }
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.fynks.md"
@@ -60,7 +62,7 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("ci") {
-                storeFile = rootProject.file(releaseStoreFile)
+                storeFile = rootProject.file(requireNotNull(releaseStoreFile))
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
